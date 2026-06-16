@@ -1,0 +1,60 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: siegestats-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://siege:siege@db:5432/siegestats?schema=public
+      REDIS_URL: redis://cache:6379
+      STATS_PROVIDER: ${STATS_PROVIDER:-r6data}
+      STATS_PROVIDER_FALLBACKS: ${STATS_PROVIDER_FALLBACKS:-}
+      R6DATA_API_KEY: ${R6DATA_API_KEY:-}
+      R6DATA_BASE_URL: ${R6DATA_BASE_URL:-https://api.r6data.com}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-change-me-in-production}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    # Apply migrations then start the server (prisma CLI installed globally in image).
+    command: sh -c "prisma migrate deploy && node server.js"
+
+  db:
+    image: postgres:16-alpine
+    container_name: siegestats-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: siege
+      POSTGRES_PASSWORD: siege
+      POSTGRES_DB: siegestats
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U siege -d siegestats"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  cache:
+    image: redis:7-alpine
+    container_name: siegestats-cache
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  pgdata:

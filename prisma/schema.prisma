@@ -1,0 +1,223 @@
+// SiegeStats — Prisma schema
+// Designed so player statistics persist locally even when an external
+// provider is unavailable. Provider responses are also archived raw in
+// CachedResponse for replay/debugging and offline serving.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Platform {
+  PC
+  PSN
+  XBOX
+}
+
+enum OperatorSide {
+  ATTACKER
+  DEFENDER
+}
+
+enum ProviderStatus {
+  ACTIVE
+  DEGRADED
+  DOWN
+  DISABLED
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+// ── Application users (optional auth / saved comparisons) ───────────────
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  role      UserRole @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  favorites FavoritePlayer[]
+
+  @@map("users")
+}
+
+model FavoritePlayer {
+  id       String @id @default(cuid())
+  userId   String
+  playerId String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, playerId])
+  @@map("favorite_players")
+}
+
+// ── Players ─────────────────────────────────────────────────────────────
+model Player {
+  id         String   @id @default(cuid())
+  // Stable identifier from the source provider (e.g. Ubisoft profile id).
+  providerId String
+  provider   String // which provider this record originated from
+  username   String
+  platform   Platform
+  avatarUrl  String?
+  level      Int?
+  // Denormalized "current" snapshot for fast search/leaderboards.
+  currentRank   String?
+  currentMmr    Int?
+  kd            Float?
+  winRate       Float?
+  matchesPlayed Int?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  lastFetched DateTime @default(now())
+
+  stats         PlayerStats[]
+  operatorStats OperatorStat[]
+  rankHistory   RankHistory[]
+  favoritedBy   FavoritePlayer[]
+
+  @@unique([provider, providerId])
+  @@unique([platform, username])
+  @@index([kd])
+  @@index([winRate])
+  @@index([matchesPlayed])
+  @@index([currentMmr])
+  @@map("players")
+}
+
+// ── Aggregate / seasonal player statistics ──────────────────────────────
+model PlayerStats {
+  id       String  @id @default(cuid())
+  playerId String
+  player   Player  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  // null season => lifetime aggregate
+  season    String?
+  rank      String?
+  mmr       Int?
+  rp        Int?
+
+  kills         Int     @default(0)
+  deaths        Int     @default(0)
+  assists       Int     @default(0)
+  kd            Float   @default(0)
+  wins          Int     @default(0)
+  losses        Int     @default(0)
+  winRate       Float   @default(0)
+  headshotPct   Float   @default(0)
+  matchesPlayed Int     @default(0)
+  hoursPlayed   Float   @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([playerId, season])
+  @@map("player_stats")
+}
+
+// ── Per-operator statistics ─────────────────────────────────────────────
+model OperatorStat {
+  id       String @id @default(cuid())
+  playerId String
+  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  name     String
+  side     OperatorSide
+  role     String?
+
+  pickRate Float @default(0)
+  winRate  Float @default(0)
+  banRate  Float @default(0)
+  kills    Int   @default(0)
+  deaths   Int   @default(0)
+  kd       Float @default(0)
+
+  updatedAt DateTime @updatedAt
+
+  @@unique([playerId, name])
+  @@index([playerId])
+  @@map("operator_stats")
+}
+
+// ── Rank history time-series (for charts) ───────────────────────────────
+model RankHistory {
+  id       String   @id @default(cuid())
+  playerId String
+  player   Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  season    String
+  rank      String
+  mmr       Int
+  rp        Int?
+  kd        Float?
+  winRate   Float?
+  recordedAt DateTime
+
+  @@index([playerId, recordedAt])
+  @@map("rank_history")
+}
+
+// ── Raw cached provider responses (offline fallback + audit) ────────────
+model CachedResponse {
+  id        String   @id @default(cuid())
+  cacheKey  String   @unique
+  provider  String
+  endpoint  String
+  payload   Json
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([provider, endpoint])
+  @@index([expiresAt])
+  @@map("cached_responses")
+}
+
+// ── Provider registry + health monitoring ──────────────────────────────
+model ApiProvider {
+  id          String         @id @default(cuid())
+  key         String         @unique // "mock" | "r6tracker" | ...
+  displayName String
+  baseUrl     String?
+  enabled     Boolean        @default(true)
+  priority    Int            @default(100) // lower = preferred
+  status      ProviderStatus @default(ACTIVE)
+
+  lastCheckedAt   DateTime?
+  lastLatencyMs   Int?
+  successCount    Int        @default(0)
+  errorCount      Int        @default(0)
+  lastError       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("api_providers")
+}
+
+// ── Structured request log (lightweight observability) ──────────────────
+model RequestLog {
+  id         String   @id @default(cuid())
+  method     String
+  path       String
+  statusCode Int
+  durationMs Int
+  ip         String?
+  provider   String?
+  cacheHit   Boolean  @default(false)
+  error      String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([path])
+  @@map("request_logs")
+}

@@ -1,0 +1,130 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* SiegeStats — TACTICAL theme. HSL channels (no hsl() wrapper).
+       Mapped from: deep #080B0F, surface #0E1318, raised #141C22,
+       amber #C8860A, cold teal #2A8FA0, danger #B03A2E. */
+    --background: 213 30% 5%;        /* #080B0F */
+    --surface: 210 26% 7%;           /* #0E1318 */
+    --surface-2: 205 26% 11%;        /* #141C22 */
+    --foreground: 210 24% 93%;       /* #E8EDF2 */
+    --muted: 205 26% 11%;
+    --muted-foreground: 200 14% 54%; /* #7A8E9A */
+    --accent: 39 90% 41%;            /* #C8860A amber */
+    --accent-foreground: 213 30% 5%; /* dark text on amber */
+    --accent-muted: 38 90% 25%;      /* #7A5006 */
+    --cold: 189 58% 40%;             /* #2A8FA0 teal */
+    --cold-foreground: 213 30% 5%;
+    --card: 210 26% 7%;
+    --card-foreground: 210 24% 93%;
+    --border: 189 34% 20%;           /* dim teal hairline */
+    --input: 205 26% 13%;
+    --ring: 39 90% 41%;
+    --success: 189 58% 42%;          /* "SECURED" reads teal, not green */
+    --warning: 39 90% 45%;
+    --danger: 6 59% 44%;             /* #B03A2E */
+    --radius: 0px;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1;
+    /* CCTV signal texture: faint scanlines + cold/amber vignette */
+    background-image:
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.012) 0 1px, transparent 1px 3px),
+      radial-gradient(120% 80% at 80% -10%, hsl(var(--accent) / 0.06), transparent 60%),
+      radial-gradient(100% 90% at -10% 10%, hsl(var(--cold) / 0.08), transparent 55%);
+    background-attachment: fixed;
+  }
+
+  /* Headings carry the condensed military display face. */
+  h1, h2, h3, h4 {
+    font-family: var(--font-display), system-ui, sans-serif;
+    letter-spacing: 0.01em;
+  }
+
+  ::selection {
+    background: hsl(var(--accent) / 0.35);
+  }
+}
+
+@layer components {
+  .glass {
+    @apply border-b border-border bg-surface/80 backdrop-blur-md;
+  }
+  .stat-grid {
+    @apply grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4;
+  }
+  .text-gradient {
+    @apply bg-gradient-to-r from-accent to-amber-300 bg-clip-text text-transparent;
+  }
+
+  /* Barlow Condensed uppercase UI label. */
+  .label {
+    font-family: var(--font-label), system-ui, sans-serif;
+    @apply uppercase tracking-[0.18em] text-muted-foreground;
+  }
+
+  /* Amber eyebrow with a lead rule — section/kicker text. */
+  .eyebrow {
+    font-family: var(--font-label), system-ui, sans-serif;
+    @apply inline-flex items-center gap-2 uppercase tracking-[0.3em] text-accent;
+  }
+  .eyebrow::before {
+    content: "";
+    @apply inline-block h-px w-4 bg-accent;
+  }
+
+  /* Reusable rangefinder bracket corners (top-left + bottom-right). */
+  .bracket-corner {
+    @apply relative;
+  }
+  .bracket-corner::before,
+  .bracket-corner::after {
+    content: "";
+    @apply pointer-events-none absolute h-3 w-3 border-accent;
+    border-width: 1px;
+  }
+  .bracket-corner::before {
+    @apply -left-px -top-px;
+    border-right: 0;
+    border-bottom: 0;
+  }
+  .bracket-corner::after {
+    @apply -bottom-px -right-px;
+    border-left: 0;
+    border-top: 0;
+  }
+
+  /* Tactical section header used across pages. */
+  .section-head {
+    @apply mb-6 flex items-baseline gap-3 border-b border-border pb-3;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: hsl(var(--background));
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted));
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--accent-muted));
+}

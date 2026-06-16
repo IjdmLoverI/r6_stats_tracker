@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GHOST_V // Operator Profile — SiegeStats</title>
+<meta name="description" content="Tactical operator dossier — combat metrics, deployment record and engagement log." />
+
+<!-- ============================================================
+     FONTS — Rajdhani (display), IBM Plex Mono (data), Barlow Condensed (labels)
+     ============================================================ -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet" />
+
+<style>
+/* ============================================================
+   TOKENS
+   ============================================================ */
+:root{
+  --bg-deep:#080B0F;
+  --bg-surface:#0E1318;
+  --bg-raised:#141C22;
+  --accent-amber:#C8860A;
+  --accent-amber-dim:#7A5006;
+  --accent-cold:#2A8FA0;
+  --text-primary:#E8EDF2;
+  --text-secondary:#7A8E9A;
+  --danger:#B03A2E;
+  --border:rgba(42,143,160,0.2);
+
+  --font-display:'Rajdhani',sans-serif;
+  --font-data:'IBM Plex Mono',monospace;
+  --font-label:'Barlow Condensed',sans-serif;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;}
+
+html{-webkit-text-size-adjust:100%;}
+
+body{
+  background:var(--bg-deep);
+  color:var(--text-primary);
+  font-family:var(--font-data);
+  line-height:1.5;
+  overflow-x:hidden;
+  /* CCTV signal texture: faint horizontal scanlines + cold vignette */
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0 1px, transparent 1px 3px),
+    radial-gradient(120% 80% at 50% -10%, rgba(42,143,160,0.06), transparent 60%),
+    radial-gradient(100% 100% at 50% 120%, rgba(200,134,10,0.04), transparent 55%);
+  background-attachment:fixed;
+}
+
+/* ============================================================
+   SHARED UTILITY — labels, eyebrows, brackets
+   ============================================================ */
+.label{
+  font-family:var(--font-label);
+  text-transform:uppercase;
+  letter-spacing:0.22em;
+  font-weight:600;
+  color:var(--text-secondary);
+}
+
+.eyebrow{
+  font-family:var(--font-label);
+  text-transform:uppercase;
+  letter-spacing:0.34em;
+  font-size:0.72rem;
+  font-weight:600;
+  color:var(--accent-amber);
+  display:inline-flex;
+  align-items:center;
+  gap:0.6em;
+}
+.eyebrow::before{
+  content:"";
+  width:18px;height:1px;
+  background:var(--accent-amber);
+  display:inline-block;
+}
+
+.section-head{
+  display:flex;
+  align-items:baseline;
+  gap:1rem;
+  padding-bottom:1rem;
+  margin-bottom:1.5rem;
+  border-bottom:1px solid var(--border);
+}
+.section-head h2{
+  font-family:var(--font-display);
+  font-weight:700;
+  font-size:clamp(1.4rem,3vw,2rem);
+  letter-spacing:0.04em;
+  text-transform:uppercase;
+}
+.section-head .idx{
+  font-family:var(--font-data);
+  color:var(--accent-cold);
+  font-size:0.8rem;
+  letter-spacing:0.1em;
+}
+.section-head .rule{
+  flex:1;
+  height:1px;
+  background:linear-gradient(90deg,var(--border),transparent);
+  align-self:center;
+}
+
+/* Reusable tactical rangefinder bracket corners (top-left + bottom-right) */
+.bracket-corner{position:relative;}
+.bracket-corner::before,
+.bracket-corner::after{
+  content:"";
+  position:absolute;
+  width:14px;height:14px;
+  border:1px solid var(--accent-amber);
+  pointer-events:none;
+}
+.bracket-corner::before{top:-1px;left:-1px;border-right:0;border-bottom:0;}
+.bracket-corner::after{bottom:-1px;right:-1px;border-left:0;border-top:0;}
+
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(1rem,4vw,2.5rem);}
+
+/* ============================================================
+   HERO — mission briefing
+   ============================================================ */
+.hero{
+  position:relative;
+  overflow:hidden;
+  border-bottom:1px solid var(--border);
+  padding:clamp(2.5rem,7vw,5rem) 0 clamp(2rem,5vw,3.5rem);
+  background:
+    linear-gradient(180deg, rgba(20,28,34,0.5), transparent 60%),
+    repeating-linear-gradient(90deg, rgba(42,143,160,0.04) 0 1px, transparent 1px 80px);
+}
+
+/* corner registration marks on the hero frame */
+.hero .reg{position:absolute;width:22px;height:22px;border:1px solid var(--border);opacity:0.6;}
+.hero .reg.tl{top:14px;left:14px;border-right:0;border-bottom:0;}
+.hero .reg.tr{top:14px;right:14px;border-left:0;border-bottom:0;}
+.hero .reg.bl{bottom:14px;left:14px;border-right:0;border-top:0;}
+.hero .reg.br{bottom:14px;right:14px;border-left:0;border-top:0;}
+
+.hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:clamp(1.5rem,4vw,2.5rem);}
+
+.dossier-id{font-family:var(--font-data);font-size:0.74rem;color:var(--text-secondary);letter-spacing:0.08em;}
+.dossier-id b{color:var(--accent-cold);font-weight:600;}
+
+.callsign{
+  font-family:var(--font-display);
+  font-weight:700;
+  font-size:clamp(2rem,6vw,3.4rem);
+  letter-spacing:0.02em;
+  line-height:1.0;
+  text-transform:uppercase;
+}
+.callsign .tag{display:block;font-size:0.4em;letter-spacing:0.32em;color:var(--accent-amber);margin-top:0.5em;}
+
+.rank-badge{
+  display:inline-flex;align-items:center;gap:0.7rem;
+  margin-top:1.1rem;
+  padding:0.4rem 0.9rem;
+  border:1px solid var(--border);
+  border-left:2px solid var(--accent-amber);
+  background:rgba(20,28,34,0.6);
+  font-family:var(--font-label);
+  text-transform:uppercase;
+  letter-spacing:0.16em;
+  font-weight:600;
+  font-size:0.92rem;
+}
+.rank-badge .dot{width:8px;height:8px;background:var(--accent-cold);transform:rotate(45deg);}
+
+/* the giant K/D — the briefing title */
+.hero-readout{
+  display:grid;
+  grid-template-columns:auto 1px 1fr;
+  gap:clamp(1.2rem,4vw,3rem);
+  align-items:end;
+  margin-top:clamp(2rem,5vw,3rem);
+}
+.kd-block .kd-cap{display:flex;justify-content:space-between;align-items:baseline;}
+.kd-figure{
+  font-family:var(--font-display);
+  font-weight:700;
+  font-size:clamp(4.5rem,16vw,11rem);
+  line-height:0.82;
+  letter-spacing:-0.02em;
+  color:var(--text-primary);
+  text-shadow:0 0 60px rgba(200,134,10,0.18);
+  font-variant-numeric:tabular-nums;
+}
+.kd-figure .frac{color:var(--accent-amber);}
+.hero-divider{background:linear-gradient(180deg,transparent,var(--border),transparent);}
+
+.hero-sub{display:flex;flex-direction:column;gap:1.2rem;}
+.hero-sub .metric .num{
+  font-family:var(--font-display);font-weight:700;
+  font-size:clamp(1.8rem,4vw,2.6rem);line-height:1;
+  font-variant-numeric:tabular-nums;
+}
+.hero-sub .metric .num.cold{color:var(--accent-cold);}
+.hero-sub .metric .label{font-size:0.68rem;display:block;margin-top:0.35rem;}
+
+/* CLASSIFIED stamp */
+.stamp{
+  position:absolute;
+  top:clamp(70px,16vw,120px);right:clamp(-6px,2vw,40px);
+  transform:rotate(-3deg);
+  border:2px solid var(--accent-amber);
+  color:var(--accent-amber);
+  padding:0.5rem 1rem;
+  font-family:var(--font-label);
+  text-transform:uppercase;
+  letter-spacing:0.18em;
+  font-weight:700;
+  font-size:clamp(0.6rem,1.5vw,0.82rem);
+  text-align:center;
+  line-height:1.3;
+  opacity:0.85;
+  background:repeating-linear-gradient(45deg,rgba(200,134,10,0.05) 0 6px,transparent 6px 12px);
+  box-shadow:inset 0 0 0 1px rgba(200,134,10,0.25);
+  pointer-events:none;
+}
+.stamp small{display:block;font-size:0.7em;color:var(--accent-amber-dim);letter-spacing:0.22em;}
+
+/* THE SCANLINE — fires once on load */
+.scanline{
+  position:absolute;left:0;right:0;top:0;height:140px;
+  background:linear-gradient(180deg,
+     transparent,
+     rgba(200,134,10,0.05) 60%,
+     rgba(200,134,10,0.55) 96%,
+     rgba(232,237,242,0.9) 100%);
+  box-shadow:0 0 24px rgba(200,134,10,0.4);
+  pointer-events:none;z-index:5;opacity:0;
+  animation:sweep 1.5s cubic-bezier(.6,.05,.3,1) 0.2s 1 forwards;
+}
+@keyframes sweep{
+  0%{transform:translateY(-140px);opacity:0;}
+  8%{opacity:1;}
+  92%{opacity:1;}
+  100%{transform:translateY(120%);opacity:0;}
+}
+
+/* ============================================================
+   MAIN — asymmetric 60 / 40
+   ============================================================ */
+.main-grid{
+  display:grid;
+  grid-template-columns:1.5fr 1fr;
+  gap:clamp(1.5rem,4vw,3rem);
+  padding:clamp(2.5rem,6vw,4rem) 0;
+}
+
+/* combat metrics grid */
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);}
+.stat{
+  background:var(--bg-surface);
+  border-left:2px solid var(--accent-amber);
+  padding:1.3rem 1.3rem 1.2rem;
+  position:relative;
+}
+.stat .stat-label{font-size:0.66rem;display:block;margin-bottom:0.5rem;}
+.stat .stat-value{
+  font-family:var(--font-display);font-weight:700;
+  font-size:clamp(1.8rem,4.5vw,2.7rem);line-height:1;
+  font-variant-numeric:tabular-nums;letter-spacing:0.01em;
+}
+.stat .stat-value .u{font-size:0.42em;color:var(--text-secondary);margin-left:0.2em;letter-spacing:0.05em;}
+.stat .stat-meta{font-size:0.64rem;color:var(--accent-cold);margin-top:0.55rem;letter-spacing:0.06em;}
+.stat.cold{border-left-color:var(--accent-cold);}
+
+/* operator deployment — right column */
+.ops-list{display:flex;flex-direction:column;gap:1px;background:var(--border);}
+.op{
+  display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:1rem;
+  background:var(--bg-surface);
+  padding:0.9rem 1.1rem;
+  /* chamfered tactical panel — top-right + bottom-left cut */
+  clip-path:polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  position:relative;
+}
+.op .hex{
+  width:46px;height:52px;display:grid;place-items:center;
+  /* true hexagon */
+  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+  background:var(--bg-raised);
+  font-family:var(--font-display);font-weight:700;font-size:1.2rem;
+  color:var(--text-primary);
+  box-shadow:inset 0 0 0 1px var(--border);
+}
+.op.atk .hex{box-shadow:inset 0 0 0 1px rgba(200,134,10,0.5);color:var(--accent-amber);}
+.op.def .hex{box-shadow:inset 0 0 0 1px rgba(42,143,160,0.5);color:var(--accent-cold);}
+.op .op-name{font-family:var(--font-display);font-weight:600;font-size:1.15rem;letter-spacing:0.03em;text-transform:uppercase;}
+.op .op-role{font-size:0.6rem;font-family:var(--font-label);letter-spacing:0.18em;text-transform:uppercase;}
+.op.atk .op-role{color:var(--accent-amber);}
+.op.def .op-role{color:var(--accent-cold);}
+.op .op-matches{font-size:0.66rem;color:var(--text-secondary);margin-top:0.2rem;}
+.op .op-kd{text-align:right;font-family:var(--font-display);font-weight:700;font-size:1.4rem;font-variant-numeric:tabular-nums;}
+.op .op-kd small{display:block;font-family:var(--font-label);font-size:0.5rem;letter-spacing:0.18em;color:var(--text-secondary);font-weight:600;}
+
+/* deployment bar under list */
+.deploy-note{margin-top:1.2rem;font-size:0.66rem;color:var(--text-secondary);letter-spacing:0.06em;display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:0.8rem;}
+
+/* ============================================================
+   ENGAGEMENT LOG — mission timeline
+   ============================================================ */
+.log-section{padding:clamp(1rem,3vw,2rem) 0 clamp(2.5rem,6vw,4rem);}
+.log{position:relative;margin-left:0.5rem;}
+.log::before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:1px;background:linear-gradient(180deg,var(--accent-amber-dim),var(--border));}
+.log-row{
+  display:grid;
+  grid-template-columns:auto 1.4fr 1fr auto;
+  gap:1.2rem;align-items:center;
+  padding:1rem 1.1rem 1rem 1.8rem;
+  position:relative;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(90deg,rgba(20,28,34,0.35),transparent 70%);
+}
+.log-row::before{
+  content:"";position:absolute;left:1px;top:50%;transform:translateY(-50%);
+  width:11px;height:11px;background:var(--bg-deep);
+  border:2px solid var(--accent-amber);border-radius:50%;
+}
+.log-row .map{font-family:var(--font-display);font-weight:600;font-size:1.15rem;text-transform:uppercase;letter-spacing:0.04em;}
+.log-row .meta{font-size:0.66rem;color:var(--text-secondary);letter-spacing:0.05em;margin-top:0.15rem;}
+.log-row .perf{font-family:var(--font-data);font-size:0.82rem;color:var(--text-secondary);}
+.log-row .perf b{color:var(--text-primary);font-weight:600;}
+.outcome{
+  font-family:var(--font-label);font-weight:700;text-transform:uppercase;
+  letter-spacing:0.16em;font-size:0.78rem;text-align:center;
+  padding:0.35rem 0.8rem;border:1px solid;white-space:nowrap;
+}
+.outcome.secured{color:var(--accent-cold);border-color:rgba(42,143,160,0.5);background:rgba(42,143,160,0.08);}
+.outcome.eliminated{color:var(--danger);border-color:rgba(176,58,46,0.5);background:rgba(176,58,46,0.08);}
+
+/* ============================================================
+   PERFORMANCE VECTOR — hand-coded SVG
+   ============================================================ */
+.trend-section{padding-bottom:clamp(2.5rem,6vw,4rem);}
+.chart-frame{
+  border:1px solid var(--border);
+  background:
+    linear-gradient(180deg,rgba(20,28,34,0.4),transparent),
+    var(--bg-surface);
+  padding:1.5rem clamp(1rem,3vw,2rem);
+}
+.chart-frame svg{width:100%;height:auto;display:block;}
+.chart-legend{display:flex;gap:1.5rem;flex-wrap:wrap;margin-top:1rem;font-size:0.66rem;color:var(--text-secondary);letter-spacing:0.08em;}
+.chart-legend span{display:inline-flex;align-items:center;gap:0.5rem;}
+.chart-legend .swatch{width:16px;height:2px;}
+
+/* ============================================================
+   FOOTER — atmospheric telemetry
+   ============================================================ */
+.foot{
+  border-top:1px solid var(--border);
+  padding:1.6rem 0 2.5rem;
+  display:flex;justify-content:space-between;align-items:center;gap:1.5rem;flex-wrap:wrap;
+  font-family:var(--font-data);font-size:0.68rem;color:var(--text-secondary);letter-spacing:0.08em;
+}
+.foot .sig{display:flex;align-items:center;gap:0.5rem;}
+.foot .bars{display:inline-flex;gap:2px;align-items:flex-end;height:14px;}
+.foot .bars i{width:3px;background:var(--accent-cold);display:inline-block;}
+.foot .bars i:nth-child(1){height:30%;}
+.foot .bars i:nth-child(2){height:55%;}
+.foot .bars i:nth-child(3){height:75%;}
+.foot .bars i:nth-child(4){height:100%;}
+.foot .bars i:nth-child(5){height:45%;background:var(--accent-amber-dim);}
+.foot b{color:var(--accent-amber);font-weight:600;}
+.blink{animation:blink 1.4s steps(1) infinite;}
+@keyframes blink{50%{opacity:0.2;}}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width:880px){
+  .main-grid{grid-template-columns:1fr;}
+  .hero-readout{grid-template-columns:1fr;gap:1.5rem;}
+  .hero-divider{display:none;}
+  .hero-sub{flex-direction:row;gap:2rem;}
+}
+@media (max-width:560px){
+  .metrics{grid-template-columns:1fr;}
+  .log-row{grid-template-columns:1fr auto;gap:0.5rem 1rem;}
+  .log-row .perf{grid-column:1 / -1;order:3;}
+  .stamp{top:auto;bottom:10px;}
+  .hero-sub{flex-direction:column;gap:1.2rem;}
+}
+@media (max-width:380px){
+  .op{grid-template-columns:auto 1fr;}
+  .op .op-kd{grid-column:2;text-align:left;margin-top:0.3rem;}
+}
+
+/* ============================================================
+   REDUCED MOTION — kill all motion
+   ============================================================ */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;}
+  .scanline{display:none!important;}
+  .blink{opacity:1!important;}
+}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     HERO
+     ============================================================ -->
+<header class="hero">
+  <div class="reg tl"></div><div class="reg tr"></div><div class="reg bl"></div><div class="reg br"></div>
+  <div class="scanline" aria-hidden="true"></div>
+
+  <!-- CLASSIFIED stamp -->
+  <div class="stamp" aria-hidden="true">Operator Profile<small>// Clearance Level 3</small></div>
+
+  <div class="wrap">
+    <div class="hero-top">
+      <span class="eyebrow" data-decrypt>Dossier // Active Duty</span>
+      <span class="dossier-id">REF <b>R6-DOS-0007</b> · SYNC 00:00:01Z</span>
+    </div>
+
+    <h1 class="callsign"><span data-decrypt>GHOST_V</span><span class="tag" data-decrypt>// ShadowOps-7</span></h1>
+
+    <div class="rank-badge"><span class="dot"></span><span data-decrypt>Diamond II — Season 12</span></div>
+
+    <!-- giant K/D readout -->
+    <div class="hero-readout">
+      <div class="kd-block bracket-corner">
+        <div class="kd-cap"><span class="label" style="font-size:0.7rem;">Global K / D</span><span class="label" style="font-size:0.66rem;color:var(--accent-cold);">RANKED</span></div>
+        <div class="kd-figure"><span class="stat-value" data-value="2.34" data-decimals="2">0.00</span></div>
+      </div>
+      <div class="hero-divider" aria-hidden="true"></div>
+      <div class="hero-sub">
+        <div class="metric">
+          <span class="num cold stat-value" data-value="61.2" data-decimals="1" data-suffix="%">0%</span>
+          <span class="label">Win Rate</span>
+        </div>
+        <div class="metric">
+          <span class="num stat-value" data-value="1847" data-comma="1" data-suffix="h">0h</span>
+          <span class="label">Hours Logged</span>
+        </div>
+        <div class="metric">
+          <span class="num stat-value" data-value="2148" data-comma="1">0</span>
+          <span class="label">Matches Played</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ============================================================
+       COMBAT METRICS (60) + OPERATOR DEPLOYMENT (40)
+       ============================================================ -->
+  <div class="main-grid">
+
+    <!-- LEFT 60% -->
+    <section aria-labelledby="metrics-h">
+      <div class="section-head">
+        <span class="idx">01</span>
+        <h2 id="metrics-h">Combat Metrics</h2>
+        <span class="rule"></span>
+      </div>
+
+      <div class="metrics">
+        <!-- 8 stats; tactical bracket corners + amber rule -->
+        <div class="stat bracket-corner">
+          <span class="stat-label label">K/D Ratio</span>
+          <span class="stat-value" data-value="2.34" data-decimals="2">0.00</span>
+          <span class="stat-meta">▲ TOP 4% GLOBAL</span>
+        </div>
+        <div class="stat cold bracket-corner">
+          <span class="stat-label label">Win Rate</span>
+          <span class="stat-value" data-value="61.2" data-decimals="1">0<span class="u">%</span></span>
+          <span class="stat-meta" style="color:var(--accent-amber);">1,314 SECURED</span>
+        </div>
+        <div class="stat bracket-corner">
+          <span class="stat-label label">Headshot %</span>
+          <span class="stat-value" data-value="38.7" data-decimals="1">0<span class="u">%</span></span>
+          <span class="stat-meta">PRECISION RATING: HIGH</span>
+        </div>
+        <div class="stat cold bracket-corner">
+          <span class="stat-label label">Kills / Match</span>
+          <span class="stat-value" data-value="8.4" data-decimals="1">0.0</span>
+          <span class="stat-meta" style="color:var(--accent-amber);">18,043 CONFIRMED</span>
+        </div>
+        <div class="stat bracket-corner">
+          <span class="stat-label label">Assists</span>
+          <span class="stat-value" data-value="1204" data-comma="1">0</span>
+          <span class="stat-meta">SUPPORT INDEX: 0.56</span>
+        </div>
+        <div class="stat cold bracket-corner">
+          <span class="stat-label label">Revives</span>
+          <span class="stat-value" data-value="892" data-comma="1">0</span>
+          <span class="stat-meta" style="color:var(--accent-amber);">FRIENDLIES RECOVERED</span>
+        </div>
+        <div class="stat bracket-corner">
+          <span class="stat-label label">DBNO</span>
+          <span class="stat-value" data-value="1567" data-comma="1">0</span>
+          <span class="stat-meta">DOWNS INFLICTED</span>
+        </div>
+        <div class="stat cold bracket-corner">
+          <span class="stat-label label">Time Played</span>
+          <span class="stat-value" data-value="1847" data-comma="1">0<span class="u">H</span></span>
+          <span class="stat-meta" style="color:var(--accent-amber);">76 DAYS DEPLOYED</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT 40% -->
+    <section aria-labelledby="ops-h">
+      <div class="section-head">
+        <span class="idx">02</span>
+        <h2 id="ops-h">Deployment</h2>
+        <span class="rule"></span>
+      </div>
+
+      <div class="ops-list">
+        <div class="op atk">
+          <div class="hex">A</div>
+          <div><div class="op-name">Ash</div><span class="op-role">Attacker · Front Line</span><div class="op-matches">312 matches deployed</div></div>
+          <div class="op-kd">2.8<small>K/D</small></div>
+        </div>
+        <div class="op def">
+          <div class="hex">J</div>
+          <div><div class="op-name">Jäger</div><span class="op-role">Defender · Anti-Gadget</span><div class="op-matches">289 matches deployed</div></div>
+          <div class="op-kd">2.1<small>K/D</small></div>
+        </div>
+        <div class="op def">
+          <div class="hex">V</div>
+          <div><div class="op-name">Valkyrie</div><span class="op-role">Defender · Intel</span><div class="op-matches">201 matches deployed</div></div>
+          <div class="op-kd">1.9<small>K/D</small></div>
+        </div>
+        <div class="op atk">
+          <div class="hex">T</div>
+          <div><div class="op-name">Thermite</div><span class="op-role">Attacker · Breach</span><div class="op-matches">178 matches deployed</div></div>
+          <div class="op-kd">2.4<small>K/D</small></div>
+        </div>
+        <div class="op def">
+          <div class="hex">C</div>
+          <div><div class="op-name">Caveira</div><span class="op-role">Defender · Roamer</span><div class="op-matches">155 matches deployed</div></div>
+          <div class="op-kd">2.7<small>K/D</small></div>
+        </div>
+      </div>
+
+      <div class="deploy-note">
+        <span>PRIMARY ROLE // ENTRY FRAGGER</span>
+        <span style="color:var(--accent-cold);">5 OF 47 OPERATORS</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============================================================
+       ENGAGEMENT LOG
+       ============================================================ -->
+  <section class="log-section" aria-labelledby="log-h">
+    <div class="section-head">
+      <span class="idx">03</span>
+      <h2 id="log-h">Engagement Log</h2>
+      <span class="rule"></span>
+      <span class="label" style="font-size:0.66rem;">Last 6 Sorties</span>
+    </div>
+
+    <div class="log">
+      <div class="log-row">
+        <div></div>
+        <div><div class="map">Bank</div><div class="meta">RANKED · 22:14 · OP: ASH</div></div>
+        <div class="perf">KILLS <b>11</b> · DEATHS <b>4</b> · 4 ROUNDS</div>
+        <span class="outcome secured">Secured</span>
+      </div>
+      <div class="log-row">
+        <div></div>
+        <div><div class="map">Clubhouse</div><div class="meta">RANKED · 21:48 · OP: THERMITE</div></div>
+        <div class="perf">KILLS <b>6</b> · DEATHS <b>5</b> · 9 ROUNDS</div>
+        <span class="outcome eliminated">Eliminated</span>
+      </div>
+      <div class="log-row">
+        <div></div>
+        <div><div class="map">Coastline</div><div class="meta">RANKED · 21:09 · OP: JÄGER</div></div>
+        <div class="perf">KILLS <b>9</b> · DEATHS <b>3</b> · 7 ROUNDS</div>
+        <span class="outcome secured">Secured</span>
+      </div>
+      <div class="log-row">
+        <div></div>
+        <div><div class="map">Border</div><div class="meta">RANKED · 20:31 · OP: ASH</div></div>
+        <div class="perf">KILLS <b>12</b> · DEATHS <b>6</b> · 8 ROUNDS</div>
+        <span class="outcome secured">Secured</span>
+      </div>
+      <div class="log-row">
+        <div></div>
+        <div><div class="map">Oregon</div><div class="meta">RANKED · 19:55 · OP: CAVEIRA</div></div>
+        <div class="perf">KILLS <b>3</b> · DEATHS <b>5</b> · 6 ROUNDS</div>
+        <span class="outcome eliminated">Eliminated</span>
+      </div>
+      <div class="log-row">
+        <div></div>
+        <div><div class="map">Consulate</div><div class="meta">RANKED · 19:12 · OP: VALKYRIE</div></div>
+        <div class="perf">KILLS <b>8</b> · DEATHS <b>4</b> · 7 ROUNDS</div>
+        <span class="outcome secured">Secured</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       PERFORMANCE VECTOR — SVG
+       ============================================================ -->
+  <section class="trend-section" aria-labelledby="trend-h">
+    <div class="section-head">
+      <span class="idx">04</span>
+      <h2 id="trend-h">Performance Vector</h2>
+      <span class="rule"></span>
+      <span class="label" style="font-size:0.66rem;">K/D · 10 Week Window</span>
+    </div>
+
+    <div class="chart-frame bracket-corner">
+      <svg viewBox="0 0 720 240" role="img" aria-label="K/D ratio trend over ten weeks, rising from 1.82 to 2.34.">
+        <!-- grid -->
+        <g stroke="rgba(42,143,160,0.12)" stroke-width="1">
+          <line x1="40" y1="40" x2="700" y2="40"/>
+          <line x1="40" y1="90" x2="700" y2="90"/>
+          <line x1="40" y1="140" x2="700" y2="140"/>
+          <line x1="40" y1="190" x2="700" y2="190"/>
+        </g>
+        <!-- y labels -->
+        <g fill="#7A8E9A" font-family="IBM Plex Mono, monospace" font-size="11" letter-spacing="1">
+          <text x="8" y="44">2.6</text>
+          <text x="8" y="94">2.3</text>
+          <text x="8" y="144">2.0</text>
+          <text x="8" y="194">1.8</text>
+        </g>
+        <!-- area fill -->
+        <defs>
+          <linearGradient id="vec" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgba(200,134,10,0.28)"/>
+            <stop offset="100%" stop-color="rgba(200,134,10,0)"/>
+          </linearGradient>
+        </defs>
+        <path d="M40,190 L113,163 L187,178 L260,128 L333,143 L407,69 L480,96 L553,40 L627,73 L700,83 L700,210 L40,210 Z" fill="url(#vec)"/>
+        <!-- line -->
+        <polyline points="40,190 113,163 187,178 260,128 333,143 407,69 480,96 553,40 627,73 700,83"
+                  fill="none" stroke="#C8860A" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+        <!-- teal data points -->
+        <g fill="#080B0F" stroke="#2A8FA0" stroke-width="2">
+          <circle cx="40" cy="190" r="4"/><circle cx="113" cy="163" r="4"/><circle cx="187" cy="178" r="4"/>
+          <circle cx="260" cy="128" r="4"/><circle cx="333" cy="143" r="4"/><circle cx="407" cy="69" r="4"/>
+          <circle cx="480" cy="96" r="4"/><circle cx="553" cy="40" r="4"/><circle cx="627" cy="73" r="4"/>
+        </g>
+        <!-- current marker (amber, emphasized) -->
+        <circle cx="700" cy="83" r="5.5" fill="#C8860A" stroke="#080B0F" stroke-width="2"/>
+        <!-- x labels -->
+        <g fill="#7A8E9A" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="1" text-anchor="middle">
+          <text x="40" y="228">W1</text><text x="187" y="228">W3</text><text x="333" y="228">W5</text>
+          <text x="480" y="228">W7</text><text x="627" y="228">W9</text><text x="700" y="228">NOW</text>
+        </g>
+      </svg>
+      <div class="chart-legend">
+        <span><span class="swatch" style="background:#C8860A;"></span>K/D RATIO</span>
+        <span><span class="swatch" style="background:#2A8FA0;border-radius:50%;width:8px;height:8px;"></span>WEEKLY READING</span>
+        <span style="color:var(--accent-cold);">Δ +0.52 OVER WINDOW</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============================================================
+     FOOTER — telemetry
+     ============================================================ -->
+<footer class="wrap foot">
+  <span>GRID <b>48.8566°N 2.3522°E</b> · NODE EU-WEST-03</span>
+  <span class="sig">SIGNAL
+    <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+    <span style="color:var(--accent-cold);">STRONG · 82%</span>
+  </span>
+  <span>UPLINK <b>STABLE</b> · <span class="blink">●</span> LIVE FEED · <span id="ts">--:--:--Z</span></span>
+</footer>
+
+<!-- ============================================================
+     SCRIPT — orchestrated decrypt sequence (fires once)
+     ============================================================ -->
+<script>
+(function(){
+  "use strict";
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---- live timestamp (atmospheric, footer) ---- */
+  function pad(n){return String(n).padStart(2,'0');}
+  function tick(){
+    var d=new Date();
+    var el=document.getElementById('ts');
+    if(el) el.textContent=pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())+':'+pad(d.getUTCSeconds())+'Z';
+  }
+  tick(); if(!reduce) setInterval(tick,1000);
+
+  /* ---- count-up for any .stat-value ---- */
+  function fmt(n, dec, comma, suffix){
+    var s = dec>0 ? n.toFixed(dec) : Math.round(n).toString();
+    if(comma){
+      s = Number(n).toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec});
+    }
+    return s + (suffix||'');
+  }
+  function countUp(el){
+    if(el.dataset.done) return; el.dataset.done="1";
+    var target=parseFloat(el.dataset.value);
+    var dec=parseInt(el.dataset.decimals||'0',10);
+    var comma=el.dataset.comma==='1';
+    var suffix=el.dataset.suffix||'';
+    // preserve a trailing unit span (e.g. %, H) if present
+    var unit=el.querySelector('.u');
+    var unitHTML = unit ? unit.outerHTML : '';
+    if(reduce){ el.textContent=fmt(target,dec,comma,suffix); if(unitHTML) el.insertAdjacentHTML('beforeend',unitHTML); return; }
+    var dur=1300, start=null;
+    function step(t){
+      if(!start) start=t;
+      var p=Math.min(1,(t-start)/dur);
+      var e=1-Math.pow(1-p,3);
+      el.textContent=fmt(target*e,dec,comma,suffix);
+      if(unitHTML) el.insertAdjacentHTML('beforeend',unitHTML);
+      if(p<1) requestAnimationFrame(step);
+      else { el.textContent=fmt(target,dec,comma,suffix); if(unitHTML) el.insertAdjacentHTML('beforeend',unitHTML); }
+    }
+    requestAnimationFrame(step);
+  }
+
+  /* ---- decrypt / scramble for labels ---- */
+  var GLYPHS="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/#*<>".split('');
+  function scramble(el, delay){
+    var finalText=el.textContent;
+    if(reduce){ return; }
+    el.textContent='';
+    setTimeout(function(){
+      var frame=0, total=Math.max(8, finalText.length+6);
+      var id=setInterval(function(){
+        frame++;
+        var reveal=Math.floor((frame/total)*finalText.length);
+        var out='';
+        for(var i=0;i<finalText.length;i++){
+          var c=finalText[i];
+          if(i<reveal || c===' ' || c==='/' ){ out+=c; }
+          else { out+=GLYPHS[(Math.random()*GLYPHS.length)|0]; }
+        }
+        el.textContent=out;
+        if(frame>=total){ el.textContent=finalText; clearInterval(id); }
+      },28);
+    }, delay);
+  }
+
+  /* ---- orchestration: scanline (CSS) -> decrypt labels -> count hero ---- */
+  window.addEventListener('load', function(){
+    var labels=[].slice.call(document.querySelectorAll('[data-decrypt]'));
+    if(reduce){
+      // straight to final state
+      [].forEach.call(document.querySelectorAll('.hero .stat-value'), countUp);
+    } else {
+      labels.forEach(function(el,i){ scramble(el, 600 + i*120); });
+      // hero figures begin counting as the scanline clears (~1.6s)
+      setTimeout(function(){
+        [].forEach.call(document.querySelectorAll('.hero .stat-value'), countUp);
+      }, 1500);
+    }
+  });
+
+  /* ---- scroll-triggered count-up for the metrics grid ---- */
+  if('IntersectionObserver' in window && !reduce){
+    var io=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(en.isIntersecting){ countUp(en.target); io.unobserve(en.target); }
+      });
+    },{threshold:0.4});
+    document.querySelectorAll('.metrics .stat-value').forEach(function(el){ io.observe(el); });
+  } else {
+    document.querySelectorAll('.metrics .stat-value').forEach(countUp);
+  }
+})();
+</script>
+</body>
+</html>
