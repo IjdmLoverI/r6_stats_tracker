@@ -15,7 +15,8 @@ services:
       STATS_PROVIDER_FALLBACKS: ${STATS_PROVIDER_FALLBACKS:-}
       R6DATA_API_KEY: ${R6DATA_API_KEY:-}
       R6DATA_BASE_URL: ${R6DATA_BASE_URL:-https://api.r6data.com}
-      ADMIN_TOKEN: ${ADMIN_TOKEN:-change-me-in-production}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN in .env}
+      CRON_SECRET: ${CRON_SECRET:-}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
     depends_on:
       db:
@@ -33,8 +34,6 @@ services:
       POSTGRES_USER: siege
       POSTGRES_PASSWORD: siege
       POSTGRES_DB: siegestats
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -48,8 +47,6 @@ services:
     container_name: siegestats-cache
     restart: unless-stopped
     command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
-    ports:
-      - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s

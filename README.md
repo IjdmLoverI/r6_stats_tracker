@@ -149,7 +149,8 @@ All configuration is via environment variables — see
 | `STATS_PROVIDER_FALLBACKS` | `mock` | Comma-separated fallback chain |
 | `DATABASE_URL` | _(unset)_ | PostgreSQL; persistence disabled if unset |
 | `REDIS_URL` | _(unset)_ | Redis; in-memory cache used if unset |
-| `ADMIN_TOKEN` | `change-me…` | Bearer token for `/admin` + `/api/admin/*` |
+| `ADMIN_TOKEN` | _(unset)_ | Bearer token for `/admin` + `/api/admin/*`; required by Docker |
+| `CRON_SECRET` | _(unset)_ | Bearer token for `/api/cron/refresh`; closed if unset |
 | `CACHE_TTL_PLAYER` | `900` | Player cache TTL (seconds) |
 | `RATE_LIMIT_MAX_REQUESTS` | `60` | Requests per IP per window |
 

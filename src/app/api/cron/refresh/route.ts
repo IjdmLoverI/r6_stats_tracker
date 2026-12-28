@@ -11,15 +11,12 @@ export const maxDuration = 60;
  * this is what keeps third-party (R6Data) call volume low and avoids tripping
  * its free-tier rate limit.
  *
- * Protected by CRON_SECRET when set (Vercel Cron sends it as a Bearer token).
+ * Requires CRON_SECRET (Vercel Cron sends it as a Bearer token); closed when unset.
  */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
-  if (secret) {
-    const auth = req.headers.get("authorization");
-    if (auth !== `Bearer ${secret}`) {
-      return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-    }
+  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
+    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 
   const results: Record<string, unknown> = {};
